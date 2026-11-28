@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mone Earn - লগইন ও রেজিস্ট্রেশন</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
+    .card { width: 100%; max-width: 400px; background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+    h1 { margin: 0 0 6px; font-size: 24px; color: #38bdf8; text-align: center; }
+    p.sub { margin: 0 0 20px; font-size: 13px; color: #94a3b8; text-align: center; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    .tab { flex: 1; padding: 10px; border: none; border-radius: 10px; background: #0f172a; color: #94a3b8; font-weight: 600; cursor: pointer; }
+    .tab.active { background: #0284c7; color: #fff; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; margin-bottom: 5px; color: #cbd5e1; }
+    input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; background: #10b981; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; margin-top: 6px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px; display: none; white-space: pre-line; }
+    .msg.ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid #10b981; color: #6ee7b7; }
+    .msg.err { display: block; background: rgba(239,68,68,0.15); border: 1px solid #ef4444; color: #fca5a5; }
+    .box { margin-top: 14px; padding: 12px; border-radius: 10px; background: #0f172a; border: 1px solid #334155; font-size: 13px; display: none; }
+    .logout-btn { margin-top: 10px; width: 100%; padding: 9px; border: none; border-radius: 8px; background: #ef4444; color: #fff; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Mone Earn</h1>
+    <p class="sub">ফ্রি টাস্ক ও রেফারেল অ্যাকাউন্ট</p>
+
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="tab active">লগইন</button>
+      <button type="button" id="tabSignup" class="tab">রেজিস্ট্রেশন</button>
+    </div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label>মোবাইল নম্বর (যেমন: 01700000000)</label>
+        <input type="tel" id="loginPhone" required placeholder="017xxxxxxxx" />
+      </div>
+      <div class="field">
+        <label>পাসওয়ার্ড</label>
+        <input type="password" id="loginPass" required placeholder="কমপক্ষে ৬ অক্ষর" />
+      </div>
+      <button type="submit" class="btn" id="loginBtn">লগইন করুন</button>
+    </form>
+
+    <form id="signupForm" style="display:none;">
+      <div class="field">
+        <label>আপনার নাম</label>
+        <input type="text" id="regName" required placeholder="পূর্ণ নাম লিখুন" />
+      </div>
+      <div class="field">
+        <label>মোবাইল নম্বর</label>
+        <input type="tel" id="regPhone" required placeholder="017xxxxxxxx" />
+      </div>
+      <div class="field">
+        <label>পাসওয়ার্ড</label>
+        <input type="password" id="regPass" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষর" />
+      </div>
+      <div class="field">
+        <label>রেফারেল কোড (ঐচ্ছিক)</label>
+        <input type="text" id="regRef" placeholder="থাকলে দিন" />
+      </div>
+      <button type="submit" class="btn" id="signupBtn">অ্যাকাউন্ট তৈরি করুন</button>
+    </form>
+
+    <div id="statusMsg" class="msg"></div>
+
+    <div id="userBox" class="box">
+      <div><strong>নাম:</strong> <span id="uName">-</span></div>
+      <div><strong>ফোন:</strong> <span id="uPhone">-</span></div>
+      <div><strong>ব্যালেন্স:</strong> <span id="uBalance">0</span> টাকা</div>
+      <button type="button" id="logoutBtn" class="logout-btn">লগআউট</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyApDictbvlS0HY1nZ7s3XYHi0MNYYmy18w",
+      authDomain: "mone-earn.firebaseapp.com",
+      projectId: "mone-earn",
+      storageBucket: "mone-earn.firebasestorage.app",
+      messagingSenderId: "87249613833",
+      appId: "1:87249613833:web:83176f99d86d4b329674d8",
+      measurementId: "G-WR30XJ58S3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const tabLogin = document.getElementById("tabLogin");
+    const tabSignup = document.getElementById("tabSignup");
+    const loginForm = document.getElementById("loginForm");
+    const signupForm = document.getElementById("signupForm");
+    const statusMsg = document.getElementById("statusMsg");
+    const userBox = document.getElementById("userBox");
+
+    function showMsg(text, isOk = true) {
+      statusMsg.textContent = text;
+      statusMsg.className = "msg " + (isOk ? "ok" : "err");
+    }
+
+    function phoneToAuthEmail(phone) {
+      const clean = phone.replace(/\D/g, "");
+      return `${clean}@moneearn.app`;
+    }
+
+    tabLogin.addEventListener("click", () => {
+      tabLogin.classList.add("active");
+      tabSignup.classList.remove("active");
+      loginForm.style.display = "block";
+      signupForm.style.display = "none";
+      statusMsg.className = "msg";
+    });
+
+    tabSignup.addEventListener("click", () => {
+      tabSignup.classList.add("active");
+      tabLogin.classList.remove("active");
+      signupForm.style.display = "block";
+      loginForm.style.display = "none";
+      statusMsg.className = "msg";
+    });
+
+    signupForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("regName").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const pass = document.getElementById("regPass").value;
+      const refCode = document.getElementById("regRef").value.trim();
+      const btn = document.getElementById("signupBtn");
+
+      if (phone.replace(/\D/g, "").length < 10) {
+        return showMsg("সঠিক মোবাইল নম্বর দিন।", false);
+      }
+
+      btn.disabled = true;
+      try {
+        const email = phoneToAuthEmail(phone);
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        const uid = cred.user.uid;
+
+        await setDoc(doc(db, "users", uid), {
+          name,
+          phone: phone.replace(/\D/g, ""),
+          balance: 0,
+          referredBy: refCode || null,
+          createdAt: new Date().toISOString()
+        });
+
+        showMsg("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে এবং ডাটাবেজে সেভ হয়েছে!");
+        signupForm.reset();
+      } catch (err) {
+        showMsg("রেজিস্ট্রেশন ব্যর্থ: " + err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const phone = document.getElementById("loginPhone").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const btn = document.getElementById("loginBtn");
+
+      btn.disabled = true;
+      try {
+        const email = phoneToAuthEmail(phone);
+        await signInWithEmailAndPassword(auth, email, pass);
+        showMsg("সফলভাবে লগইন হয়েছে!");
+      } catch (err) {
+        showMsg("লগইন ব্যর্থ: " + err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      userBox.style.display = "none";
+      showMsg("লগআউট সম্পন্ন হয়েছে।");
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists()) {
+          const data = snap.data();
+          document.getElementById("uName").textContent = data.name || "-";
+          document.getElementById("uPhone").textContent = data.phone || "-";
+          document.getElementById("uBalance").textContent = data.balance ?? 0;
+        }
+        userBox.style.display = "block";
+      } else {
+        userBox.style.display = "none";
+      }
+    });
+  </script>
+</body>
+</html>
